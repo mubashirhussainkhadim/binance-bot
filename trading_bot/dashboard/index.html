@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PeacePanda Trading Terminal</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <!-- Tabler Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+</head>
+<body>
+  <div class="terminal">
+    <div class="topbar">
+      <div class="bot-title">
+        <span class="pulse"></span>
+        PEACE PANDA
+      </div>
+      <div class="ticker-strip" id="tickerStrip">
+        <!-- Ticker items will be injected here -->
+        <div class="loading-prices">LOADING PRICES...</div>
+      </div>
+      <div class="top-right">
+        <a href="/finance" class="badge badge-purple badge-link">FINANCIAL WEB</a>
+        <span id="bot-status" class="badge badge-yellow">SIGNALS ONLY</span>
+        <span id="strategy-badge" class="badge badge-yellow">EMA 9/21</span>
+        <span id="mcap-badge" class="badge badge-blue" style="opacity:0.9">MCap $50M+</span>
+        <span id="market-regime" class="badge badge-blue">UNKNOWN</span>
+        <span id="bot-uptime" style="font-size:10px;color:var(--c-muted)">00:00:00</span>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <!-- LEFT SIDEBAR -->
+      <div class="sidebar scrollbar-thin">
+        <div class="dashboard-link-card">
+          <div class="dashboard-link-eyebrow">Financial Web</div>
+          <div class="dashboard-link-title">Open the market libraries page</div>
+          <a href="/finance" class="dashboard-link-btn">Go to financial web</a>
+        </div>
+
+        <div class="sidebar-header">Active Pairs</div>
+        <div id="activePairsList">
+          <!-- Active pairs with positions will be injected here -->
+        </div>
+
+        <div class="sidebar-header">Watchlist</div>
+        <div id="watchlistList">
+          <!-- Other pairs will be injected here -->
+        </div>
+
+        <div class="sidebar-header">Session Stats</div>
+        <div class="session-stats-box">
+          <div class="stat-row">
+            <span class="stat-label">Trades</span><span id="stat-trades">0</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Win Rate</span><span id="stat-winrate">--%</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Total PnL</span><span id="stat-total-pnl">--</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">AI Memory</span><span id="stat-memory">--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CENTER: METRICS + CHART -->
+      <div class="center-col">
+        <div class="metrics-bar">
+          <div class="metric-cell">
+            <div class="metric-label">Total Equity</div>
+            <div class="metric-value" id="total-equity">--</div>
+            <div class="metric-sub" id="cash-balance">Cash --</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-label">Unrealized PnL</div>
+            <div class="metric-value" id="unrealized-pnl">--</div>
+            <div class="metric-sub" id="position-count">0 positions</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-label">Daily PnL</div>
+            <div class="metric-value" id="daily-pnl">--</div>
+            <div class="metric-sub">Today</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-label">Win Rate</div>
+            <div class="metric-value" id="win-rate-display">--%</div>
+            <div class="metric-sub">Overall</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-label">AI Confidence</div>
+            <div class="metric-value" id="ai-confidence">--%</div>
+            <div class="metric-sub" id="ai-model-hint">AI</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-label">Regime</div>
+            <div class="metric-value" id="market-regime-display" style="color:var(--c-blue);font-size:13px;">UNKNOWN</div>
+            <div class="metric-sub">Market state</div>
+          </div>
+        </div>
+
+        <div class="chart-area">
+          <div class="chart-header">
+            <div>
+              <span class="chart-title" id="chart-pair-label">Select a pair</span>
+              <span id="chart-price-val" style="margin-left:10px;font-size:12px;font-weight:500;color:var(--c-text)"></span>
+              <span id="chart-price-change" style="margin-left:6px;font-size:11px;"></span>
+              <span id="chart-sl-tp" class="chart-sl-tp" aria-live="polite"></span>
+            </div>
+            <div class="chart-controls">
+              <button class="tf-btn" onclick="setTf(this,'1m')">1m</button>
+              <button class="tf-btn" onclick="setTf(this,'5m')">5m</button>
+              <button class="tf-btn active" onclick="setTf(this,'15m')">15m</button>
+              <button class="tf-btn" onclick="setTf(this,'1h')">1h</button>
+            </div>
+          </div>
+          <div class="chart-stack">
+            <div class="chart-canvas-wrap" id="chartWrap">
+              <div id="trading-chart" role="img" aria-label="Candlestick chart with volume and moving averages"></div>
+            </div>
+            <div class="rsi-chart-pane" id="rsiChartWrap">
+              <div id="rsi-chart" role="img" aria-label="RSI indicator"></div>
+            </div>
+          </div>
+          <div class="indicators-row" id="indicators-list"></div>
+        </div>
+
+        <div class="positions-bar">
+          <div class="pos-header">
+            <span class="pos-title">Open Positions</span>
+            <span id="pos-summary" style="font-size:10px;color:var(--c-green)"></span>
+          </div>
+          <div class="table-scroll scrollbar-thin">
+            <table class="pos-table">
+              <thead>
+                <tr>
+                  <th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Price</th>
+                  <th>PnL</th><th>SL</th><th>TP</th><th>Exp. %</th><th>Exp. USDT</th><th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="positions-list">
+                <tr><td colspan="11" style="text-align:center;color:var(--c-muted);padding:20px;">No active positions</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="orders-bar">
+          <div class="pos-header">
+            <span class="pos-title">Active orders (SL / TP)</span>
+            <span id="orders-summary" style="font-size:10px;color:var(--c-muted)"></span>
+          </div>
+          <div class="table-scroll scrollbar-thin">
+            <table class="pos-table">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Role</th>
+                  <th>Type</th>
+                  <th>Position</th>
+                  <th>Trigger</th>
+                </tr>
+              </thead>
+              <tbody id="active-orders-list">
+                <tr><td colspan="5" style="text-align:center;color:var(--c-muted);padding:12px;">No SL/TP orders</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL: STRATEGY + AI + RISK -->
+      <div class="right-panel scrollbar-thin">
+        <!-- NEW: STRATEGY HARDENING MONITOR -->
+        <div class="rpanel-section">
+          <div class="rpanel-title">
+            <span>Strategy Hardening</span>
+            <span class="badge badge-green" style="font-size:8px">100% ALIGNED</span>
+          </div>
+          <div class="strategy-monitor">
+            <div class="strat-row">
+              <span class="strat-label">Core Engine</span>
+              <span id="core-engine-label" class="strat-val">EMA CROSSOVER (9/21)</span>
+            </div>
+            <div class="strat-row">
+              <span class="strat-label">Timeframe</span>
+              <span class="strat-val">15M (STRICT)</span>
+            </div>
+            <div class="strat-row">
+              <span class="strat-label">Market Cap Guard</span>
+              <span class="strat-val" id="mcap-guard-status">CHECKING...</span>
+            </div>
+            <div class="strat-row">
+              <span class="strat-label">Secondary Filters</span>
+              <span class="strat-val" style="color:var(--c-muted)">BYPASSED (High Discipline)</span>
+            </div>
+            <div class="strat-progress">
+              <div class="strat-bar" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rpanel-section">
+          <div class="rpanel-title">
+            <span>Futures Snapshot</span>
+            <span id="futures-snapshot-symbol" style="font-size:9px;color:var(--c-blue)">BTCUSDT</span>
+          </div>
+          <div class="risk-grid" id="futures-snapshot-grid" aria-live="polite">
+            <div class="risk-cell">
+              <div class="risk-key">Loading</div>
+              <div class="risk-val">--</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rpanel-section">
+          <div class="rpanel-title">
+            <span>AI Think Panel</span>
+            <span id="ai-think-model" style="font-size:9px;color:var(--c-green)">AI MODEL LOADING...</span>
+          </div>
+          <div id="ai-think-container">
+            <div style="color:var(--c-muted);font-size:11px;padding:10px;">Waiting for AI analysis...</div>
+          </div>
+        </div>
+
+        <div class="rpanel-section">
+          <div class="rpanel-title">Risk Constraints</div>
+          <div class="risk-grid">
+            <div class="risk-cell">
+              <div class="risk-key">Risk/Trade</div>
+              <div class="risk-val" id="risk-per-trade">--</div>
+            </div>
+            <div class="risk-cell">
+              <div class="risk-key">Stop Loss</div>
+              <div class="risk-val" id="risk-sl" style="color:var(--c-red)">2.0%</div>
+            </div>
+            <div class="risk-cell">
+              <div class="risk-key">Take Profit</div>
+              <div class="risk-val" id="risk-tp" style="color:var(--c-green)">4.0%</div>
+            </div>
+            <div class="risk-cell">
+              <div class="risk-key">Max Trades</div>
+              <div class="risk-val" id="risk-max-trades">2</div>
+            </div>
+            <div class="risk-cell">
+              <div class="risk-key">Daily Loss</div>
+              <div class="risk-val" id="risk-daily-limit">--</div>
+            </div>
+            <div class="risk-cell">
+              <div class="risk-key">Scan Freq</div>
+              <div class="risk-val" id="risk-scan-freq">--</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rpanel-section">
+          <div class="rpanel-title">Portfolio Performance</div>
+          <div class="pnl-chart-wrap">
+            <canvas id="pnlChart"></canvas>
+          </div>
+        </div>
+
+        <div class="rpanel-section" style="border:none">
+          <div class="rpanel-title">
+            <span>📡 Trade Candidates</span>
+            <span id="feed-count" style="font-size:9px;color:var(--c-muted)">Scanning...</span>
+          </div>
+          <div class="signal-feed scrollbar-thin" id="signal-feed-list">
+            <!-- Passed trade-pick hard gates — same rules as live bot -->
+          </div>
+        </div>
+
+        <div class="rpanel-section" style="border:none">
+          <div class="rpanel-title">
+            <span>✅ Confirmed Picks</span>
+            <span id="confirmed-feed-count" style="font-size:9px;color:var(--c-muted)">Waiting...</span>
+          </div>
+          <div class="signal-feed scrollbar-thin" id="confirmed-signal-feed-list">
+            <!-- Passed all trade-pick rules incl. AI — would execute in live mode -->
+          </div>
+        </div>
+
+        <div class="rpanel-section" style="border:none">
+          <div class="rpanel-title">
+            <span>Coin Profiles</span>
+            <span id="coin-profile-count" style="font-size:9px;color:var(--c-muted)">0 coins</span>
+          </div>
+          <div class="coin-profile-tabs" id="coin-profile-tabs">
+            <button class="cp-tab active" onclick="showCoinTab('list')">List</button>
+            <button class="cp-tab" onclick="showCoinTab('detail')">Detail</button>
+          </div>
+          <div id="coin-profile-list" class="coin-profile-view scrollbar-thin">
+            <div style="color:var(--c-muted);font-size:11px;padding:10px;">Loading profiles...</div>
+          </div>
+          <div id="coin-profile-detail" class="coin-profile-view scrollbar-thin" style="display:none">
+            <div style="color:var(--c-muted);font-size:11px;padding:10px;">Select a coin from the list</div>
+          </div>
+        </div>
+
+        <div class="rpanel-section" style="border:none">
+          <div class="rpanel-title">
+            <span>Self-Learning Insights</span>
+            <span id="learn-rec-count" style="font-size:9px;color:var(--c-muted)">0 recs</span>
+          </div>
+          <div id="self-learn-insights" class="learn-insights-list scrollbar-thin">
+            <div style="color:var(--c-muted);font-size:11px;padding:10px;">Analyzing trade performance...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts: Chart.js (PnL) + Lightweight Charts (Binance-style OHLC) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="/static/script.js"></script>
+</body>
+</html>

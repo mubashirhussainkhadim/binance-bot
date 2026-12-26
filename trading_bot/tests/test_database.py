@@ -1,0 +1,1 @@
+# Example content to get started import unittest from trading_bot.utils.database import Database class TestDatabase(unittest.TestCase): def setUp(self): self.db = Database() def test_create_tables(self): # Test table creation logic pass def test_log_trade(self): # Test logging a trade with various inputs pass if __name__ == '__main__': unittest.main()

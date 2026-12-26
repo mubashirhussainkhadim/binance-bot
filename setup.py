@@ -1,0 +1,31 @@
+from setuptools import setup, find_packages
+
+setup(
+    name="trading_bot",
+    version="1.0.0",
+    packages=find_packages(),
+    install_requires=[
+        "python-binance",
+        "pandas",
+        "numpy",
+        "ta",
+        "python-dotenv",
+        "python-telegram-bot",
+        "fastapi",
+        "uvicorn[standard]",
+        "openai>=1.0.0",
+        "pydantic-settings",
+        "requests",
+        "xgboost",
+        "scikit-learn",
+        "joblib",
+        "httpx",
+        "certifi",
+        "aiohttp",
+        "websockets",
+        "langchain",
+        "langchain-community",
+        "faiss-cpu",
+        "psutil",
+    ],
+)

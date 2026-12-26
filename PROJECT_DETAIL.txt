@@ -1,0 +1,225 @@
+================================================================================
+  MUBASHIR AI TRADING BOT — ULTIMATE MASTER PROJECT DETAIL & SYSTEM ARCHITECTURE
+================================================================================
+
+1. PURPOSE & VISION
+-------------------
+The Mubashir AI Trading Bot is a production-grade, state-of-the-art, high-frequency
+automated trading system designed for Binance (Spot and USD-M Futures). Woven with
+advanced Technical Analysis, real-time WebSocket ingestion, strict multi-layered
+Risk Management, and AI-driven Cognitive Decisions powered by NVIDIA NIM cloud
+models, the bot acts as a disciplined, self-learning quant desk.
+
+Key Highlights:
+  - Streams real-time price feeds via asynchronous WebSocket streams.
+  - Dynamically classifies market regimes (TRENDING, RANGING, HIGH_VOLATILITY)
+    to route trades to optimal strategies.
+  - Employs a premium, glassmorphism-themed Vue/FastAPI dashboard terminal for
+    live monitoring, visual safeguards, and interactive trade execution.
+  - Gated by NVIDIA NIM (Llama-3.1-8B-Instruct & Llama-3.2-3B-Instruct) for trade
+    gating, regime evaluations, sentiment analysis, and exploratory scans.
+  - Implements an Episodic memory system (SQLite + FAISS Vector embeddings) enabling
+    the bot to remember past trades, learn from wins/losses, and dynamically adapt
+    its strategy weights.
+  - Incorporates robust exchange protection sync loops (Stop Losses and Take Profits
+    are placed directly on the exchange at entry and automatically re-linked
+    on restart).
+
+================================================================================
+
+2. DIRECTORY STRUCTURE & COMPONENT MAPPING
+------------------------------------------
+Binance_bot/
+  ├── run.py                 — Core launcher (auto-bootstraps virtual environment,
+  │                            applies migrations, starts FastAPI/ASGI and Bot).
+  ├── setup.py               — Setuptools package definition (trading_bot).
+  ├── sync_history.py        — Smart, self-relaunching historical sync script.
+  ├── PROJECT_DETAIL.txt     — [This File] Ultimate architecture reference.
+  ├── data/                  — Persistent Storage:
+  │   ├── trading_bot_live.db — Trade logs, active trades, stats (LIVE mode).
+  │   ├── trading_bot_test.db — Trade logs, active trades, stats (TEST/Paper mode).
+  │   ├── bot_memory.db       — AI Episodic Memory (embdeddings, RAG context, profiles).
+  │   └── django_bot.db      — Backend Django database for dashboard schema.
+  ├── logs/                  — Multi-process runtime log files.
+  ├── reports/               — Interactive HTML session summaries generated at shutdown.
+  ├── django_bot/            — Django configuration & ASGI settings.
+  └── trading_bot/           — Core codebase package:
+      ├── main.py            — Bot Daemon: Wires WebSocket, execution, and monitors.
+      ├── dashboard_api.py   — FastAPI/Uvicorn controller for REST endpoints and WS.
+      ├── requirements.txt   — Exact dependency requirements.
+      ├── config/            — Settings and secrets.
+      ├── core/              — Trade engine modules (Exchange, Portfolio, Risk, etc.).
+      ├── strategies/        — Modular algorithmic trade generators.
+      ├── ai/                — NVIDIA NIM LLM, Sentiment, RAG, and Memory modules.
+      ├── utils/             — Data persistence, indicators, and HTML report tools.
+      └── dashboard/         — Static Vue/HTML assets for the dashboard terminal.
+
+================================================================================
+
+3. PACKAGE ARCHITECTURE (DEEP DIVE)
+-----------------------------------
+
+3.1 CORE ENGINE (`trading_bot/core/`)
+------------------------------------
+  * exchange.py
+    - High-performance, rate-limit-conscious wrapper around `python-binance`.
+    - Handles unified Spot and USD-M Futures REST queries and signed requests.
+    - Manages exchange connection recovery, time synchronization offsets, and
+      leverage/margin adjustments (Hedge Position dual-side modes).
+  * data_feed.py
+    - Drives the real-time WebSocket pipelines for Klines (15m candles).
+    - Buffers historical data in memory-efficient dataframes.
+    - Triggers decoupled asynchronous callbacks to the bot daemon upon candle closures.
+  * order_manager.py
+    - Controls strict price and quantity formatting based on Binance exchange lot size rules.
+    - Formats and dispatches Market and Limit orders.
+    - Manages protective exit brackets (STOP_MARKET & TAKE_PROFIT_MARKET) directly
+      on the exchange.
+  * portfolio.py
+    - Keeps track of wallet balances, total margin balances, and unrealized PnL.
+    - Integrates USD-M Futures account balances dynamically.
+  * risk_manager.py
+    - Position Sizing: Dynamically sizes orders based on your defined risk budget
+      (e.g. 2% RISK_PER_TRADE) and stop-loss distance.
+    - Bracket Builder: Generates entry SL/TP prices using ATR or Fixed percentages.
+    - circuit breakers: Enforces Daily Loss Limits, Drawdown Caps, and Max Trades.
+    - R:R Filter: Ensures that no trade enters with a Reward-to-Risk ratio under 1.5.
+  * dashboard_pusher.py
+    - Regularly pushes the daemon's heartbeats, active trades, balance states,
+      and technical indicators to the FastAPI ASGI dashboard layer.
+
+3.2 STRATEGY SUITE (`trading_bot/strategies/`)
+---------------------------------------------
+  * ema_crossover.py (Active Strategy)
+    - Primarily active for the TRENDING regime.
+    - Monitors fast and slow Exponential Moving Averages (9/21 crossovers by default).
+    - Hardened with RSI band filters (e.g. 40-70 buy threshold) to avoid buying
+      overextended tops or selling absolute bottoms.
+  - Single live trade path: EMA crossover only. Other strategy modules were removed
+    from the active bot route to keep execution disciplined and predictable.
+
+3.3 COGNITIVE AI LAYER (`trading_bot/ai/`)
+-----------------------------------------
+  * nvidia_nim.py
+    - High-speed, robust client connecting to `integrate.api.nvidia.com` (OpenAI-compatible).
+    - Manages connection probes, rate limits, and fallback procedures.
+  * sentiment_analyzer.py (MarketInsightAI)
+    - Leverages Llama-3.1-8B-Instruct to evaluate trading signals, verifying if technical
+      indicators align with systemic macro trends.
+    - Classifies decisions as: APPROVE (boosts trade), REJECT (cancels trade), or WAIT.
+  * rag_engine.py & memory.py (Episodic Memory)
+    - Stores every trade's entry indicators, regime, PnL, and reasoning to a SQLite DB
+      (`bot_memory.db`) inside `trade_memory` and `ai_memory` tables.
+    - Uses FAISS embeddings via NVIDIA NIM to index trade memories.
+    - When a new trade signal is generated, the RAG engine queries the vector index
+      to retrieve similar historical contexts, injecting these past "lessons" directly
+      into the NIM prompt to guide the AI's current decision.
+  * self_learner.py (Cognitive Feedback)
+    - Runs a daily self-learning analysis.
+    - Aggregates historical win/loss ratios for strategies and regimes.
+    - Automatically updates strategy weights, boosting high-performing set-ups
+      (e.g., boosting EMA Crossover in TRENDING markets) and throttling low-performers.
+
+3.4 GRAPHICAL TERMINAL (`trading_bot/dashboard/`)
+------------------------------------------------
+  * Web-based dashboard rendered using clean, premium **Glassmorphism CSS principles**.
+  * Fully responsive grid containing:
+    - Real-time ticker feeds, trading mode indicators, and balance widgets.
+    - Interactive Active Positions panel with manual close triggers.
+    - Comprehensive RAG memory viewer displaying recent AI reasoning, coin profiles,
+      and cognitive adjustments.
+    - Strategy metrics tables outlining win/loss rates, streaks, and consecutive losses.
+    - Dynamic light/dark theme switches and websocket-driven charts.
+
+================================================================================
+
+4. RUNTIME SYSTEM HardeningS & ROBUSTNESS (RECENT UPDATES)
+----------------------------------------------------------
+
+4.1 EXCLUDED VOLATILITY REGIME STABILITY
+  - Developed defensive indicator safeguards inside `detect_regime` within
+    `feature_engineering.py`.
+  - Added full try-except blocks and lightweight inline fallback calculations
+    for ATR and ADX.
+  - Ensures the SL/TP monitor thread never crashes due to a `KeyError` or missing
+    indicators during real-time evaluations.
+
+4.2 ENFORCED FIXED 10% TAKE PROFIT RULES
+  - Customized `.env` parameter `FIXED_TAKE_PROFIT_PCT=0.10` and ensured
+    `USE_FIXED_SL_TP_PCT=true` is strictly respected across the `RiskManager` leg builder.
+  - Ignored ATR indicators for take-profits in this setup to lock in exact 10% targets.
+
+4.3 HARDENED STOP-LOSS & TAKE-PROFIT RECONCILIATION
+  - Created dynamic start-up restoration routines inside `main.py`.
+  - When the bot is booted or restarted:
+    1. Scans active exchange positions.
+    2. Recovers open trades from SQLite.
+    3. Re-links exchange `STOP_MARKET` and `TAKE_PROFIT_MARKET` protection legs.
+    4. Automatically places new brackets on the exchange if they were missing or canceled.
+  - Prevents positions from running unprotected across restarts.
+
+4.4 DYNAMIC MEMORY ID RECOVERY
+  - Implemented `get_open_memory_id_for_symbol` inside `BotMemory`.
+  - When a recovered position is closed via the exchange monitor or manual intervention,
+    the bot queries the SQLite database to resolve the open episodic trade memory ID,
+    ensuring that coin profiles and win rates are **always** updated on close.
+
+4.5 TIME-STOP AND RANGING REGIME RULES
+  - Enforced tighter protective brackets when entering a RANGING regime (1% Stop Loss cap).
+  - Implemented a 60-minute Time Stop: Automatically closes trades flat or at a minor loss
+    if the position is stuck in ranging chop for over an hour.
+
+4.6 INDUSTRIAL NETWORK CIRCUIT BREAKER
+  - Implemented a global, consecutive REST network failure tracker inside the `Exchange` wrapper.
+  - Automatically trips if the bot experiences **5 consecutive network failures or timeout errors** (after exhaustively retrying each request 4 times).
+  - When tripped, the bot immediately enters a protective safety state:
+    1. Sets the network circuit breaker state to `TRIPPED`.
+    2. Dynamically overrides the trade execution check (`_is_watch_only`) to immediately pause and skip all new buy and short order executions.
+    3. Dispatches high-priority critical notifications via the `Notifier` (Telegram + local dashboard alerts) to warn of connectivity failures.
+    4. Automatically recovers: If subsequent API pings or data queries succeed, the circuit breaker resets itself back to `CLOSED` and gracefully re-enables active trading with a positive confirmation notification.
+
+================================================================================
+
+5. HISTORICAL TRADE SYNCHRONIZATION (`sync_history.py`)
+-------------------------------------------------------
+A dedicated, industrial-grade synchronization system designed to rebuild the bot's
+cognitive memory from exchange histories.
+
+Architectural Design:
+  - **Self-Relaunching Environment**: Detects if it was run using system-wide Python
+    and automatically hot-reloads using the project's local virtual environment (`venv`),
+    guaranteeing zero missing dependencies.
+  - **Spot & Futures Unified Sync**:
+    - **SPOT Mode**: Employs a FIFO (First-In, First-Out) matching queue to calculate
+      accurate entry/exit averages and PnL.
+    - **FUTURES Mode**: Directly aggregates `realizedPnl` from individual trade fills
+      provided by Binance, supporting both **LONG and SHORT** positions seamlessly.
+  - **Memory Injection**: Imports all synced trades into the local `trades` database table
+    while registering semantic, embeddings-ready logs inside the RAG `trade_memory`
+    and compilation stats in `coin_profiles`.
+  - **Current-Year Boundary**: Automatically boundaries fetches starting on **January 1st, 2026**,
+    drastically optimizing exchange rate limits and keeping the quant feedback relevant
+    to the current macro year.
+
+================================================================================
+
+6. OPERATIONAL WORKFLOW & MAINTENANCE
+-------------------------------------
+
+6.1 Wiping AI Memory Clean
+  - If you need to clear the bot's cognitive memory, delete the databases and learning states:
+    `rm -f data/bot_memory.db* data/self_learning_results.json`
+  - On the next start of the daemon or sync script, the bot will automatically reconstruct
+    the tables cleanly.
+
+6.2 Synchronizing Historical Data
+  - Re-sync your account's trade history for the current year:
+    `python3 sync_history.py`
+
+6.3 Booting the Bot Daemon
+  - Launch the full ASGI dashboard and quant daemon:
+    `python3 run.py`
+
+================================================================================
+  END OF PROJECT SYSTEM SPECIFICATION
+================================================================================

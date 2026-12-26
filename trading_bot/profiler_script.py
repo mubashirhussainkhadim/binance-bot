@@ -1,0 +1,1 @@
+from line_profiler import LineProfiler from trading_bot.ai.sentiment_analyzer import MarketInsightAI import pandas as pd # Example usage profiler = LineProfiler() ai = MarketInsightAI() df = pd.DataFrame(...) # Sample data @profiler def profile_sentiment(): ai.get_market_sentiment("BTCUSDT", df) profile_sentiment() profiler.print_stats()

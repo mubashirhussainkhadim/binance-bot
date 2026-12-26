@@ -1,0 +1,780 @@
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-mono, 'Courier New', monospace); }
+:root {
+  --c-green: #00ff88; --c-red: #ff4466; --c-yellow: #ffcc00;
+  --c-blue: #4499ff; --c-dim: rgba(255,255,255,0.12);
+  --c-panel: rgba(255,255,255,0.04); --c-border: rgba(255,255,255,0.08);
+  --c-text: rgba(255,255,255,0.85); --c-muted: rgba(255,255,255,0.4);
+}
+.terminal {
+  background: #0a0c10;
+  color: var(--c-text);
+  min-height: 100vh;
+  font-size: 12px;
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.topbar {
+  background: #0d1117;
+  border-bottom: 1px solid var(--c-border);
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.bot-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-green);
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pulse {
+  width: 7px; height: 7px;
+  background: var(--c-green);
+  border-radius: 50%;
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
+.ticker-strip {
+  display: flex;
+  gap: 20px;
+  flex: 1;
+  overflow: hidden;
+}
+.ticker-item {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.ticker-sym { color: var(--c-muted); }
+.ticker-price { color: var(--c-text); font-weight: 500; }
+.up { color: var(--c-green); }
+.dn { color: var(--c-red); }
+.neu { color: var(--c-yellow); }
+.top-right { display: flex; gap: 12px; align-items: center; margin-left: auto; }
+.badge {
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.badge-green { background: rgba(0,255,136,0.12); color: var(--c-green); border: 1px solid rgba(0,255,136,0.2); }
+.badge-blue { background: rgba(68,153,255,0.12); color: var(--c-blue); border: 1px solid rgba(68,153,255,0.2); }
+.badge-yellow { background: rgba(255,204,0,0.12); color: var(--c-yellow); border: 1px solid rgba(255,204,0,0.2); }
+.badge-red { background: rgba(255,68,102,0.12); color: var(--c-red); border: 1px solid rgba(255,68,102,0.2); }
+
+.main-grid {
+  display: grid;
+  grid-template-columns: 200px 1fr 220px;
+  grid-template-rows: auto 1fr auto;
+  height: calc(100vh - 46px);
+  min-height: 600px;
+}
+
+.sidebar {
+  background: #0d1117;
+  border-right: 1px solid var(--c-border);
+  padding: 12px 0;
+  overflow-y: auto;
+  grid-row: 1 / 4;
+}
+.sidebar-section { margin-bottom: 4px; }
+.sidebar-header {
+  padding: 6px 14px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--c-muted);
+  text-transform: uppercase;
+  margin-top: 8px;
+}
+.sidebar-item {
+  padding: 7px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  transition: background 0.1s;
+  border-left: 2px solid transparent;
+}
+.sidebar-item:hover { background: var(--c-panel); }
+.sidebar-item.active {
+  background: rgba(0,255,136,0.06);
+  border-left-color: var(--c-green);
+}
+.sidebar-sym { font-size: 11px; font-weight: 500; }
+.sidebar-meta { font-size: 10px; color: var(--c-muted); text-align: right; }
+
+.center-col {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.metrics-bar {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 1px;
+  background: var(--c-border);
+  border-bottom: 1px solid var(--c-border);
+}
+.metric-cell {
+  background: #0a0c10;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.metric-label { font-size: 9px; color: var(--c-muted); letter-spacing: 0.08em; text-transform: uppercase; }
+.metric-value { font-size: 16px; font-weight: 500; letter-spacing: -0.02em; }
+.metric-sub { font-size: 10px; color: var(--c-muted); }
+
+.chart-area {
+  flex: 1;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.chart-title { font-size: 12px; color: var(--c-muted); }
+.chart-controls { display: flex; gap: 6px; }
+.tf-btn {
+  padding: 3px 8px;
+  background: transparent;
+  border: 1px solid var(--c-border);
+  color: var(--c-muted);
+  font-size: 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.tf-btn.active { border-color: var(--c-green); color: var(--c-green); background: rgba(0,255,136,0.06); }
+.chart-canvas-wrap {
+  flex: 1;
+  position: relative;
+  min-height: 180px;
+}
+.chart-canvas-wrap canvas { position: absolute; top: 0; left: 0; }
+
+.positions-bar {
+  border-top: 1px solid var(--c-border);
+  padding: 10px 16px;
+}
+.pos-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.pos-title { font-size: 10px; letter-spacing: 0.08em; color: var(--c-muted); text-transform: uppercase; }
+.pos-table { width: 100%; border-collapse: collapse; }
+.pos-table th {
+  font-size: 9px;
+  color: var(--c-muted);
+  text-align: left;
+  padding: 3px 6px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--c-border);
+}
+.pos-table td {
+  font-size: 11px;
+  padding: 5px 6px;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+}
+.pos-table tr:hover td { background: var(--c-panel); }
+.close-btn {
+  padding: 2px 8px;
+  background: rgba(255,68,102,0.1);
+  border: 1px solid rgba(255,68,102,0.25);
+  color: var(--c-red);
+  font-size: 9px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: inherit;
+  letter-spacing: 0.04em;
+}
+
+.right-panel {
+  background: #0d1117;
+  border-left: 1px solid var(--c-border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  grid-row: 1 / 4;
+}
+.rpanel-section {
+  border-bottom: 1px solid var(--c-border);
+  padding: 12px 14px;
+}
+.rpanel-title {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--c-muted);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ai-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.verdict-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 8px;
+  background: var(--c-panel);
+  border-radius: 4px;
+  border: 1px solid var(--c-border);
+}
+.verdict-sym { font-size: 11px; font-weight: 500; }
+.verdict-badge {
+  font-size: 9px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  letter-spacing: 0.06em;
+}
+.v-approve { background: rgba(0,255,136,0.15); color: var(--c-green); }
+.v-reject { background: rgba(255,68,102,0.15); color: var(--c-red); }
+.v-wait { background: rgba(255,204,0,0.15); color: var(--c-yellow); }
+
+.score-gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gauge-row { display: flex; flex-direction: column; gap: 3px; }
+.gauge-label { display: flex; justify-content: space-between; font-size: 10px; color: var(--c-muted); }
+.gauge-track {
+  height: 3px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.gauge-fill { height: 100%; border-radius: 2px; transition: width 0.5s; }
+
+.signal-feed {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 14px 12px;
+}
+.feed-item {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+}
+.feed-dot { width: 6px; height: 6px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; }
+.feed-content { flex: 1; }
+.feed-sym { font-size: 11px; font-weight: 500; }
+.feed-detail { font-size: 10px; color: var(--c-muted); margin-top: 1px; }
+.feed-time { font-size: 9px; color: rgba(255,255,255,0.2); flex-shrink: 0; margin-top: 2px; }
+
+.risk-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.risk-cell {
+  background: var(--c-panel);
+  border: 1px solid var(--c-border);
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+.risk-key { font-size: 9px; color: var(--c-muted); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 3px; }
+.risk-val { font-size: 13px; font-weight: 500; }
+
+.pnl-chart-wrap { height: 80px; position: relative; }
+
+.scrollbar-thin::-webkit-scrollbar { width: 3px; }
+.scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+.candle-container { position: relative; width: 100%; height: 100%; }
+</style>
+
+<div class="terminal">
+  <div class="topbar">
+    <div class="bot-title">
+      <span class="pulse"></span>
+      MUBASHIR AI
+    </div>
+    <div class="ticker-strip">
+      <div class="ticker-item"><span class="ticker-sym">BTC</span><span class="ticker-price">$80,852</span><span class="up">+0.90%</span></div>
+      <div class="ticker-item"><span class="ticker-sym">ICP</span><span class="ticker-price">$3.551</span><span class="up">+1.2%</span></div>
+      <div class="ticker-item"><span class="ticker-sym">HYPE</span><span class="ticker-price">$43.00</span><span class="dn">-0.3%</span></div>
+      <div class="ticker-item"><span class="ticker-sym">SAHARA</span><span class="ticker-price">$0.0404</span><span class="up">+40.7%</span></div>
+      <div class="ticker-item"><span class="ticker-sym">BILL</span><span class="ticker-price">$0.1173</span><span class="up">+37.3%</span></div>
+      <div class="ticker-item"><span class="ticker-sym">ENA</span><span class="ticker-price">$0.1309</span><span class="up">+0.70%</span></div>
+    </div>
+    <div class="top-right">
+      <span class="badge badge-green">RUNNING</span>
+      <span class="badge badge-blue">FUTURES 20x · 15m</span>
+      <span class="badge badge-yellow">EMA 10/25</span>
+      <span class="badge" style="background:rgba(68,153,255,0.12);color:#4499ff;border:1px solid rgba(68,153,255,0.2)">MCap $50M+</span>
+      <span style="font-size:10px;color:var(--c-muted)">UP 00:08:29</span>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <!-- LEFT SIDEBAR -->
+    <div class="sidebar scrollbar-thin">
+      <div class="sidebar-header">Active Pairs</div>
+      <div class="sidebar-item active" onclick="selectPair('ICP')">
+        <div><div class="sidebar-sym">ICP/USDT</div><div style="font-size:10px;color:var(--c-green)">LONG · 46 qty</div></div>
+        <div class="sidebar-meta"><div class="up">+$0.29</div><div>TRENDING</div></div>
+      </div>
+      <div class="sidebar-item" onclick="selectPair('HYPE')">
+        <div><div class="sidebar-sym">HYPE/USDT</div><div style="font-size:10px;color:var(--c-red)">SHORT · 3.75 qty</div></div>
+        <div class="sidebar-meta"><div class="up">+$0.44</div><div>RANGING</div></div>
+      </div>
+
+      <div class="sidebar-header">Watchlist</div>
+      <div class="sidebar-item" onclick="selectPair('LAB')">
+        <div><div class="sidebar-sym">LAB/USDT</div><div style="font-size:10px;color:var(--c-muted)">EMA · TRENDING</div></div>
+        <div class="sidebar-meta"><div style="color:var(--c-yellow)">WAIT</div><div>RSI 56</div></div>
+      </div>
+      <div class="sidebar-item" onclick="selectPair('BTC')">
+        <div><div class="sidebar-sym">BTC/USDT</div><div style="font-size:10px;color:var(--c-muted)">EMA · TRENDING</div></div>
+        <div class="sidebar-meta"><div class="neu">HOLD</div><div>RSI 44</div></div>
+      </div>
+      <div class="sidebar-item" onclick="selectPair('SOL')">
+        <div><div class="sidebar-sym">SOL/USDT</div><div style="font-size:10px;color:var(--c-muted)">EMA · RANGING</div></div>
+        <div class="sidebar-meta"><div class="neu">HOLD</div><div>RSI 47</div></div>
+      </div>
+      <div class="sidebar-item" onclick="selectPair('ETH')">
+        <div><div class="sidebar-sym">ETH/USDT</div><div style="font-size:10px;color:var(--c-muted)">EMA · RANGING</div></div>
+        <div class="sidebar-meta"><div class="neu">HOLD</div><div>RSI 44</div></div>
+      </div>
+      <div class="sidebar-item" onclick="selectPair('DOGE')">
+        <div><div class="sidebar-sym">DOGE/USDT</div><div style="font-size:10px;color:var(--c-muted)">EMA · RANGING</div></div>
+        <div class="sidebar-meta"><div class="neu">HOLD</div><div>RSI 41</div></div>
+      </div>
+      <div class="sidebar-item" onclick="selectPair('BNB')">
+        <div><div class="sidebar-sym">BNB/USDT</div><div style="font-size:10px;color:var(--c-muted)">EMA · TRENDING</div></div>
+        <div class="sidebar-meta"><div class="neu">HOLD</div><div>RSI 49</div></div>
+      </div>
+      <div class="sidebar-item" onclick="selectPair('XRP')">
+        <div><div class="sidebar-sym">XRP/USDT</div><div style="font-size:10px;color:var(--c-muted)">EMA · TRENDING</div></div>
+        <div class="sidebar-meta"><div class="neu">HOLD</div><div>RSI 48</div></div>
+      </div>
+
+      <div class="sidebar-header">Session Stats</div>
+      <div style="padding: 8px 14px; display: flex; flex-direction: column; gap: 6px;">
+        <div style="display:flex;justify-content:space-between;font-size:11px;">
+          <span style="color:var(--c-muted)">Trades</span><span>53</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;">
+          <span style="color:var(--c-muted)">Win Rate</span><span style="color:var(--c-red)">5.7%</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;">
+          <span style="color:var(--c-muted)">Session PnL</span><span style="color:var(--c-red)">-$1.75</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;">
+          <span style="color:var(--c-muted)">AI Memory</span><span style="color:var(--c-green)">34W / 14L</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;">
+          <span style="color:var(--c-muted)">Uptime</span><span>00:08:29</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER: METRICS + CHART -->
+    <div class="center-col">
+      <div class="metrics-bar">
+        <div class="metric-cell">
+          <div class="metric-label">Total Assets</div>
+          <div class="metric-value" style="color:var(--c-text)">$554.05</div>
+          <div class="metric-sub">Cash $537.81</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-label">Unrealized PnL</div>
+          <div class="metric-value up">+$0.74</div>
+          <div class="metric-sub">2 positions</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-label">Session PnL</div>
+          <div class="metric-value dn">-$1.75</div>
+          <div class="metric-sub">53 trades</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-label">Win Rate</div>
+          <div class="metric-value dn">5.7%</div>
+          <div class="metric-sub">AI-filtered</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-label">AI Confidence</div>
+          <div class="metric-value neu">62%</div>
+          <div class="metric-sub">Nemotron</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-label">Regime</div>
+          <div class="metric-value" style="color:var(--c-blue);font-size:13px;">TRENDING</div>
+          <div class="metric-sub">Market state</div>
+        </div>
+      </div>
+
+      <div class="chart-area">
+        <div class="chart-header">
+          <div>
+            <span class="chart-title" id="chart-pair-label">ICP/USDT · 15m</span>
+            <span style="margin-left:10px;font-size:12px;font-weight:500;color:var(--c-text)">$3.5574</span>
+            <span class="up" style="margin-left:6px;font-size:11px;">+$0.0064 (+0.18%)</span>
+          </div>
+          <div class="chart-controls">
+            <button class="tf-btn" onclick="setTf(this,'1m')">1m</button>
+            <button class="tf-btn" onclick="setTf(this,'5m')">5m</button>
+            <button class="tf-btn active" onclick="setTf(this,'15m')">15m</button>
+            <button class="tf-btn" onclick="setTf(this,'1h')">1h</button>
+          </div>
+        </div>
+        <div class="chart-canvas-wrap" id="chartWrap">
+          <canvas id="priceChart" role="img" aria-label="Candlestick price chart for ICP/USDT showing recent price action"></canvas>
+        </div>
+        <div style="position:relative;height:50px;">
+          <canvas id="volChart" role="img" aria-label="Volume chart for ICP/USDT"></canvas>
+        </div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap">
+          <div style="display:flex;gap:14px;font-size:10px;color:var(--c-muted)">
+            <span>RSI(14) <span id="rsi-val" style="color:var(--c-yellow)">61.27</span></span>
+            <span>EMA10 <span style="color:var(--c-green)">3.562</span></span>
+            <span>EMA25 <span style="color:var(--c-blue)">3.541</span></span>
+            <span>ATR <span style="color:var(--c-muted)">0.0070</span></span>
+            <span title="MACD Filter OFF" style="opacity:0.35;text-decoration:line-through">MACD</span>
+            <span title="ADX Filter OFF" style="opacity:0.35;text-decoration:line-through">ADX</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="positions-bar">
+        <div class="pos-header">
+          <span class="pos-title">Open Positions · 2</span>
+          <span style="font-size:10px;color:var(--c-green)">Unrealized +$0.74</span>
+        </div>
+        <table class="pos-table">
+          <thead>
+            <tr>
+              <th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Price</th>
+              <th>PnL</th><th>SL</th><th>TP</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="font-weight:500">ICPUSDT</td>
+              <td><span class="badge badge-green" style="padding:1px 6px;font-size:9px;">LONG</span></td>
+              <td>46</td><td>$3.551</td><td>$3.5574</td>
+              <td class="up">+$0.29 <span style="color:rgba(0,255,136,0.5)">(+0.18%)</span></td>
+              <td class="dn">$3.48</td><td style="color:var(--c-green)">$3.622</td>
+              <td><button class="close-btn">CLOSE</button></td>
+            </tr>
+            <tr>
+              <td style="font-weight:500">HYPEUSDT</td>
+              <td><span class="badge badge-red" style="padding:1px 6px;font-size:9px;">SHORT</span></td>
+              <td>3.75</td><td>$43.077</td><td>$42.959</td>
+              <td class="up">+$0.44 <span style="color:rgba(0,255,136,0.5)">(+0.28%)</span></td>
+              <td class="dn">$44.37</td><td style="color:var(--c-green)">$40.49</td>
+              <td><button class="close-btn">CLOSE</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="right-panel scrollbar-thin" style="overflow-y:auto">
+      <div class="rpanel-section">
+        <div class="rpanel-title">
+          <span>AI Decisions</span>
+          <span style="font-size:9px;color:var(--c-green)">LIVE</span>
+        </div>
+        <div class="ai-verdict">
+          <div class="verdict-row">
+            <div><div class="verdict-sym">ICP</div><div style="font-size:9px;color:var(--c-muted)">RSI 61.27 · HIGH vol</div></div>
+            <span class="verdict-badge v-approve">APPROVE</span>
+          </div>
+          <div class="verdict-row">
+            <div><div class="verdict-sym">SKYAI</div><div style="font-size:9px;color:var(--c-muted)">RSI 59.36 · LOW vol</div></div>
+            <span class="verdict-badge v-wait">WAIT</span>
+          </div>
+          <div class="verdict-row">
+            <div><div class="verdict-sym">LAB</div><div style="font-size:9px;color:var(--c-muted)">RSI 56.49 · LOW vol</div></div>
+            <span class="verdict-badge v-reject">REJECT</span>
+          </div>
+          <div class="verdict-row">
+            <div><div class="verdict-sym">BTC</div><div style="font-size:9px;color:var(--c-muted)">RSI 44.49 · RANGING</div></div>
+            <span class="verdict-badge" style="background:rgba(255,255,255,0.05);color:var(--c-muted)">HOLD</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="rpanel-section">
+        <div class="rpanel-title">Signal Score · ICP <span style="font-size:8px;color:var(--c-muted);font-weight:normal">EMA Crossover</span></div>
+        <div class="score-gauge">
+          <div class="gauge-row">
+            <div class="gauge-label"><span>EMA Cross (10/25)</span><span class="up">✓ Bull</span></div>
+            <div class="gauge-track"><div class="gauge-fill" style="width:90%;background:var(--c-green)"></div></div>
+          </div>
+          <div class="gauge-row">
+            <div class="gauge-label"><span>RSI(14) Zone (40-70)</span><span class="up">✓ 61.27</span></div>
+            <div class="gauge-track"><div class="gauge-fill" style="width:82%;background:var(--c-green)"></div></div>
+          </div>
+          <div class="gauge-row">
+            <div class="gauge-label"><span>Market Cap Filter</span><span class="up">✓ $50M+</span></div>
+            <div class="gauge-track"><div class="gauge-fill" style="width:100%;background:var(--c-green)"></div></div>
+          </div>
+          <div class="gauge-row" style="opacity:0.3">
+            <div class="gauge-label"><span style="text-decoration:line-through">ADX Filter</span><span>OFF</span></div>
+            <div class="gauge-track"><div class="gauge-fill" style="width:0%;background:var(--c-muted)"></div></div>
+          </div>
+          <div class="gauge-row" style="opacity:0.3">
+            <div class="gauge-label"><span style="text-decoration:line-through">Volume Filter</span><span>OFF</span></div>
+            <div class="gauge-track"><div class="gauge-fill" style="width:0%;background:var(--c-muted)"></div></div>
+          </div>
+          <div class="gauge-row" style="opacity:0.3">
+            <div class="gauge-label"><span style="text-decoration:line-through">MTF Filter</span><span>OFF</span></div>
+            <div class="gauge-track"><div class="gauge-fill" style="width:0%;background:var(--c-muted)"></div></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;">
+            <span style="color:var(--c-muted)">Confluence Score</span>
+            <span style="color:var(--c-green);font-weight:500">85 / 100</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="rpanel-section">
+        <div class="rpanel-title">Risk Constraints</div>
+        <div class="risk-grid">
+          <div class="risk-cell">
+            <div class="risk-key">Risk/Trade</div>
+            <div class="risk-val" style="color:var(--c-green)">2%</div>
+          </div>
+          <div class="risk-cell">
+            <div class="risk-key">Stop Loss</div>
+            <div class="risk-val" style="color:var(--c-red)">2%</div>
+          </div>
+          <div class="risk-cell">
+            <div class="risk-key">Take Profit</div>
+            <div class="risk-val" style="color:var(--c-green)">4%</div>
+          </div>
+          <div class="risk-cell">
+            <div class="risk-key">R:R Ratio</div>
+            <div class="risk-val" style="color:var(--c-green)">2.0x</div>
+          </div>
+          <div class="risk-cell">
+            <div class="risk-key">Max Pos</div>
+            <div class="risk-val">2</div>
+          </div>
+          <div class="risk-cell">
+            <div class="risk-key">Leverage</div>
+            <div class="risk-val" style="color:var(--c-red)">20x</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rpanel-section">
+        <div class="rpanel-title">PnL Curve</div>
+        <div class="pnl-chart-wrap">
+          <canvas id="pnlChart" style="width:100%;height:80px" role="img" aria-label="Session PnL curve showing performance over time"></canvas>
+        </div>
+      </div>
+
+      <div class="rpanel-section" style="border:none">
+        <div class="rpanel-title">
+          <span>Signal Feed</span>
+          <span id="feed-count" style="font-size:9px;color:var(--c-muted)">29 pairs</span>
+        </div>
+      </div>
+      <div class="signal-feed scrollbar-thin" style="padding:0 14px 14px;flex:1;overflow-y:auto;max-height:200px;">
+        <div id="feedList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+function setTf(btn, tf) {
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('chart-pair-label').textContent = 'ICP/USDT · ' + tf;
+  drawPriceChart();
+}
+
+function selectPair(sym) {
+  document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+}
+
+function genCandles(n, base, vol) {
+  let price = base;
+  const candles = [];
+  for (let i = 0; i < n; i++) {
+    const open = price;
+    const change = (Math.random() - 0.47) * vol;
+    const close = open + change;
+    const high = Math.max(open, close) + Math.random() * vol * 0.5;
+    const low = Math.min(open, close) - Math.random() * vol * 0.5;
+    candles.push({ open, high, low, close, vol: Math.random() * 1000 + 200 });
+    price = close;
+  }
+  return candles;
+}
+
+let priceChartInst = null, volChartInst = null;
+function drawPriceChart() {
+  const candles = genCandles(60, 3.51, 0.012);
+  const labels = candles.map((_, i) => i);
+
+  const colors = candles.map(c => c.close >= c.open ? '#00ff88' : '#ff4466');
+  const bgColors = candles.map(c => c.close >= c.open ? 'rgba(0,255,136,0.15)' : 'rgba(255,68,102,0.15)');
+
+  const wrap = document.getElementById('chartWrap');
+  const canvas = document.getElementById('priceChart');
+  canvas.width = wrap.offsetWidth;
+  canvas.height = wrap.offsetHeight || 180;
+
+  if (priceChartInst) priceChartInst.destroy();
+  priceChartInst = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Price',
+        data: candles.map(c => [c.low, c.high]),
+        backgroundColor: bgColors,
+        borderColor: colors,
+        borderWidth: 1,
+        borderSkipped: false,
+        barPercentage: 0.3,
+      }, {
+        label: 'Body',
+        data: candles.map(c => [Math.min(c.open, c.close), Math.max(c.open, c.close)]),
+        backgroundColor: colors,
+        borderColor: colors,
+        borderWidth: 1,
+        borderSkipped: false,
+        barPercentage: 0.6,
+      }]
+    },
+    options: {
+      responsive: false,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: {
+        x: { display: false },
+        y: {
+          ticks: { color: 'rgba(255,255,255,0.3)', font: { size: 10 }, maxTicksLimit: 5 },
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          border: { display: false }
+        }
+      },
+      animation: false
+    }
+  });
+
+  const volCanvas = document.getElementById('volChart');
+  volCanvas.width = wrap.offsetWidth;
+  volCanvas.height = 50;
+  if (volChartInst) volChartInst.destroy();
+  volChartInst = new Chart(volCanvas, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ data: candles.map(c => c.vol), backgroundColor: colors.map(c => c + '66'), borderWidth: 0 }]
+    },
+    options: {
+      responsive: false,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: {
+        x: { display: false },
+        y: { display: false }
+      },
+      animation: false
+    }
+  });
+}
+
+function drawPnlChart() {
+  const canvas = document.getElementById('pnlChart');
+  canvas.width = 192; canvas.height = 80;
+  const pnlData = [];
+  let v = 0;
+  for (let i = 0; i < 53; i++) {
+    v += (Math.random() > 0.6 ? 0.1 : -0.05);
+    pnlData.push(parseFloat(v.toFixed(3)));
+  }
+  new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: pnlData.map((_, i) => i),
+      datasets: [{
+        data: pnlData,
+        borderColor: '#ff4466',
+        borderWidth: 1.5,
+        pointRadius: 0,
+        fill: true,
+        backgroundColor: 'rgba(255,68,102,0.08)',
+        tension: 0.4
+      }]
+    },
+    options: {
+      responsive: false,
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: { x: { display: false }, y: { display: false } },
+      animation: false
+    }
+  });
+}
+
+const feedData = [
+  { sym: 'ICPUSDT',   signal: 'EMA Crossover', action: 'BUY',  conf: 0.85, regime: 'TRENDING', time: '21:15:03', color: '#00ff88' },
+  { sym: 'HYPEUSDT',  signal: 'EMA Crossover', action: 'SELL', conf: 0.85, regime: 'TRENDING', time: '21:15:01', color: '#ff4466' },
+  { sym: 'LABUSDT',   signal: 'EMA Crossover', action: 'HOLD', conf: 0,    regime: 'TRENDING', time: '21:14:58', color: '#555' },
+  { sym: 'ETHUSDT',   signal: 'EMA Crossover', action: 'HOLD', conf: 0,    regime: 'RANGING',  time: '21:14:57', color: '#555' },
+  { sym: 'SOLUSDT',   signal: 'EMA Crossover', action: 'HOLD', conf: 0,    regime: 'RANGING',  time: '21:14:56', color: '#555' },
+  { sym: 'BTCUSDT',   signal: 'EMA Crossover', action: 'HOLD', conf: 0,    regime: 'TRENDING', time: '21:14:55', color: '#555' },
+  { sym: 'BNBUSDT',   signal: 'EMA Crossover', action: 'HOLD', conf: 0,    regime: 'TRENDING', time: '21:14:54', color: '#555' },
+  { sym: 'XRPUSDT',   signal: 'EMA Crossover', action: 'HOLD', conf: 0,    regime: 'RANGING',  time: '21:14:53', color: '#555' },
+  { sym: 'DOGEUSDT',  signal: 'EMA Crossover', action: 'HOLD', conf: 0,    regime: 'RANGING',  time: '21:14:52', color: '#555' },
+];
+const feedList = document.getElementById('feedList');
+feedData.forEach(f => {
+  const el = document.createElement('div');
+  el.className = 'feed-item';
+  el.innerHTML = `<div class="feed-dot" style="background:${f.color}"></div>
+    <div class="feed-content">
+      <div class="feed-sym">${f.sym} <span style="font-size:9px;color:${f.action==='BUY'?'#00ff88':f.action==='HOLD'?'#888':'#ff4466'}">${f.action}</span></div>
+      <div class="feed-detail">${f.signal} · ${f.regime} · ${f.conf > 0 ? f.conf.toFixed(2) : 'n/a'}</div>
+    </div>
+    <div class="feed-time">${f.time}</div>`;
+  feedList.appendChild(el);
+});
+
+setTimeout(() => {
+  drawPriceChart();
+  drawPnlChart();
+  setInterval(() => { drawPriceChart(); }, 5000);
+}, 200);
+</script>

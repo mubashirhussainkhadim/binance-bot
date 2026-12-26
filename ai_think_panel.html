@@ -1,0 +1,280 @@
+
+<h2 class="sr-only">AI trading decision panel showing what the AI thinks about each symbol in real time</h2>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+.brain-wrap{font-family:var(--font-mono,'Courier New',monospace);padding:1rem 0}
+.brain-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.brain-title{font-size:13px;font-weight:500;color:var(--color-text-primary)}
+.brain-sub{font-size:11px;color:var(--color-text-secondary)}
+.sym-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.sym-tab{padding:5px 12px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-tertiary);font-size:11px;font-weight:500;cursor:pointer;background:var(--color-background-primary);color:var(--color-text-secondary);font-family:inherit;transition:all 0.15s}
+.sym-tab:hover{background:var(--color-background-secondary)}
+.sym-tab.approve{border-color:#1D9E75;color:#0F6E56;background:#E1F5EE}
+.sym-tab.reject{border-color:#A32D2D;color:#791F1F;background:#FCEBEB}
+.sym-tab.wait{border-color:#BA7517;color:#633806;background:#FAEEDA}
+.sym-tab.hold{border-color:var(--color-border-secondary);color:var(--color-text-secondary)}
+.sym-tab.active{outline:2px solid var(--color-border-primary);outline-offset:1px}
+.think-card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);overflow:hidden}
+.think-top{padding:14px 16px;border-bottom:0.5px solid var(--color-border-tertiary);display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.think-sym{font-size:16px;font-weight:500;color:var(--color-text-primary)}
+.think-meta{font-size:11px;color:var(--color-text-secondary);margin-top:3px}
+.verdict-pill{padding:5px 14px;border-radius:var(--border-radius-md);font-size:12px;font-weight:500;letter-spacing:0.04em;flex-shrink:0}
+.pill-approve{background:#E1F5EE;color:#085041}
+.pill-reject{background:#FCEBEB;color:#791F1F}
+.pill-wait{background:#FAEEDA;color:#633806}
+.pill-hold{background:var(--color-background-secondary);color:var(--color-text-secondary)}
+.think-body{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.indicators-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ind-cell{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:8px 10px}
+.ind-label{font-size:10px;color:var(--color-text-secondary);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.06em}
+.ind-value{font-size:14px;font-weight:500;color:var(--color-text-primary)}
+.ind-verdict{font-size:10px;margin-top:2px}
+.iv-good{color:#0F6E56}
+.iv-bad{color:#A32D2D}
+.iv-neutral{color:#BA7517}
+.think-bar{height:4px;border-radius:2px;background:var(--color-background-secondary);overflow:hidden;margin-top:4px}
+.think-fill{height:100%;border-radius:2px}
+.reasoning-box{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:12px 14px;border-left:3px solid var(--color-border-secondary);border-radius:0}
+.reasoning-label{font-size:10px;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:7px;display:flex;align-items:center;gap:6px}
+.reasoning-text{font-size:12px;color:var(--color-text-primary);line-height:1.7;font-family:var(--font-sans)}
+.factors-list{display:flex;flex-direction:column;gap:6px}
+.factor-row{display:flex;align-items:center;gap:10px}
+.factor-icon{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0}
+.fi-pass{background:#E1F5EE;color:#085041}
+.fi-fail{background:#FCEBEB;color:#791F1F}
+.fi-warn{background:#FAEEDA;color:#633806}
+.factor-text{font-size:12px;color:var(--color-text-primary);flex:1}
+.factor-val{font-size:11px;color:var(--color-text-secondary)}
+.confidence-row{display:flex;align-items:center;gap:10px;padding-top:4px;border-top:0.5px solid var(--color-border-tertiary)}
+.conf-label{font-size:11px;color:var(--color-text-secondary);flex:1}
+.conf-bar{flex:2;height:6px;background:var(--color-background-secondary);border-radius:3px;overflow:hidden}
+.conf-fill{height:100%;border-radius:3px;transition:width 0.4s}
+.conf-pct{font-size:12px;font-weight:500;min-width:34px;text-align:right}
+.ai-quote{font-size:12px;color:var(--color-text-secondary);font-style:italic;line-height:1.6;padding:10px 14px;border-left:2px solid var(--color-border-secondary);background:var(--color-background-secondary)}
+.timestamp{font-size:10px;color:var(--color-text-secondary);text-align:right;margin-top:8px}
+</style>
+
+<div class="brain-wrap">
+  <div class="brain-header">
+    <div>
+      <div class="brain-title"><i class="ti ti-brain" style="font-size:15px;vertical-align:-2px;margin-right:6px" aria-hidden="true"></i>AI Think Panel</div>
+      <div class="brain-sub">Real-time reasoning from Nemotron-3-Super-120B</div>
+    </div>
+    <div style="font-size:11px;color:var(--color-text-secondary)">
+      <i class="ti ti-refresh" style="font-size:12px;vertical-align:-1px;margin-right:4px" aria-hidden="true"></i>Updates each candle
+    </div>
+  </div>
+
+  <div class="sym-tabs" id="symTabs"></div>
+  <div id="thinkCard"></div>
+</div>
+
+<script>
+const symbols = [
+  {
+    sym:'ICP', verdict:'approve', price:'$3.551', strategy:'EMA Crossover', regime:'TRENDING',
+    indicators:[
+      {label:'RSI',value:'61.27',status:'good',bar:61,note:'In sweet zone 60-70'},
+      {label:'ADX',value:'29.25',status:'good',bar:72,note:'Trend confirmed >25'},
+      {label:'Volume',value:'HIGH',status:'good',bar:90,note:'Strong participation'},
+      {label:'MACD',value:'-0.0004',status:'bad',bar:28,note:'Slightly negative'},
+      {label:'MFI',value:'53.57',status:'neutral',bar:53,note:'Neutral pressure'},
+      {label:'EMA',value:'UP',status:'good',bar:80,note:'Bullish crossover'},
+    ],
+    confidence:68,
+    factors:[
+      {pass:true, text:'RSI in historically optimal 60–70 zone', val:'61.27'},
+      {pass:true, text:'ADX confirms genuine trend strength', val:'>25'},
+      {pass:true, text:'Volume HIGH — strong conviction', val:'HIGH'},
+      {pass:false, text:'MACD slightly negative, no crossover', val:'-0.0004'},
+      {pass:null, text:'MFI neutral, no overbought pressure', val:'53.57'},
+      {pass:true, text:'Bollinger width moderate, not extreme', val:'0.73'},
+    ],
+    reasoning:`RSI at 61.27 sits within the historically high win-rate band (60–70) for EMA crossover setups in a trending market. ADX of 29.25 confirms a genuine trending regime, supporting the EMA-UP bias. Volume profile is HIGH, adding conviction to the price move. MACD is marginally negative (-0.0004) but essentially flat — weakening bearish momentum rather than strong divergence. Historical data shows 83% win-rate exactly in this RSI range during trending conditions. Overall confluence is favorable enough to approve, though near-zero MACD tempers confidence.`,
+    aiQuote:`"The RSI-ADX-Volume trinity is aligned. MACD hesitation is acceptable given trend strength. I'm approving with moderate confidence — this is as clean as ICP setups get right now."`,
+    time:'23:50:02'
+  },
+  {
+    sym:'SKYAI', verdict:'reject', price:'$0.6144', strategy:'EMA Crossover', regime:'TRENDING',
+    indicators:[
+      {label:'RSI',value:'59.36',status:'neutral',bar:59,note:'Just below 60 cutoff'},
+      {label:'ADX',value:'35.09',status:'good',bar:85,note:'Strong trend >35'},
+      {label:'Volume',value:'LOW',status:'bad',bar:15,note:'No confirmation'},
+      {label:'MACD',value:'0.0000',status:'neutral',bar:40,note:'Flat — no momentum'},
+      {label:'MFI',value:'64.21',status:'good',bar:64,note:'Mild buying pressure'},
+      {label:'EMA',value:'UP',status:'good',bar:80,note:'Crossover signal'},
+    ],
+    confidence:24,
+    factors:[
+      {pass:false, text:'RSI below optimal 60–70 range', val:'59.36'},
+      {pass:true, text:'ADX very strong trend confirmed', val:'35.09'},
+      {pass:false, text:'Volume LOW — kills breakout reliability', val:'LOW'},
+      {pass:false, text:'MACD flat at 0.0 — zero momentum', val:'0.000'},
+      {pass:null, text:'MFI bullish but not strong enough', val:'64.21'},
+      {pass:false, text:'Low volume increases false breakout risk', val:'HIGH'},
+    ],
+    reasoning:`The EMA crossover fires but confluence is critically weak. RSI at 59.36 is just below the optimal 60–70 range where the strategy shows 83% win-rate. Most critically, volume profile is LOW — this alone disqualifies the trade per risk rules. MACD reads exactly 0.0, showing zero momentum bias. ADX at 35.09 confirms a strong trend, but without volume backing and MACD confirmation, the probability of a false breakout is elevated. Rejecting to protect capital.`,
+    aiQuote:`"LOW volume is a hard stop for me. I don't care how strong the trend is — if nobody's buying, the crossover is a trap. RSI being just under 60 seals it. Hard reject."`,
+    time:'23:49:16'
+  },
+  {
+    sym:'LAB', verdict:'reject', price:'$4.4165', strategy:'EMA Crossover', regime:'TRENDING',
+    indicators:[
+      {label:'RSI',value:'56.49',status:'bad',bar:56,note:'Below 60 threshold'},
+      {label:'ADX',value:'33.95',status:'good',bar:80,note:'Trend confirmed'},
+      {label:'Volume',value:'LOW',status:'bad',bar:12,note:'Critical weakness'},
+      {label:'MACD',value:'-0.0013',status:'bad',bar:22,note:'Negative divergence'},
+      {label:'MFI',value:'63.34',status:'neutral',bar:63,note:'Mild bullish'},
+      {label:'EMA',value:'UP',status:'good',bar:80,note:'Crossover active'},
+    ],
+    confidence:18,
+    factors:[
+      {pass:false, text:'RSI only 56.49 — well below 60 cutoff', val:'56.49'},
+      {pass:true, text:'ADX confirms trending environment', val:'33.95'},
+      {pass:false, text:'Volume LOW — unreliable signal', val:'LOW'},
+      {pass:false, text:'MACD negative — no bullish momentum', val:'-0.0013'},
+      {pass:null, text:'MFI moderate buying, insufficient', val:'63.34'},
+      {pass:false, text:'Three factors failing simultaneously', val:'3x fail'},
+    ],
+    reasoning:`RSI at 56.49 is only mildly bullish and falls below the historically optimal 60–70 range where win-rate peaks at 83%. MACD is negative (-0.0013), indicating no upward momentum. MFI shows mild buying at 63.34 but cannot offset the MACD divergence. Volume profile is LOW, undermining reliability. The strategy's best performance requires stronger RSI readings and higher volume — neither condition is met here. Three simultaneous failures disqualify this trade.`,
+    aiQuote:`"Three red flags at once: RSI too low, MACD heading down, volume absent. MFI can't carry this alone. I've rejected LAB every scan this session and nothing's changed. Still no."`,
+    time:'23:50:18'
+  },
+  {
+    sym:'HYPE', verdict:'hold', price:'$43.00', strategy:'EMA Crossover', regime:'RANGING',
+    indicators:[
+      {label:'RSI',value:'46.31',status:'neutral',bar:46,note:'Mid-range neutral'},
+      {label:'ADX',value:'18.2',status:'bad',bar:36,note:'No trend <25'},
+      {label:'Volume',value:'HIGH',status:'good',bar:88,note:'Active market'},
+      {label:'MACD',value:'-0.12',status:'bad',bar:30,note:'Mild bearish'},
+      {label:'MFI',value:'48.2',status:'neutral',bar:48,note:'Balanced flow'},
+      {label:'EMA',value:'FLAT',status:'neutral',bar:50,note:'No direction'},
+    ],
+    confidence:0,
+    factors:[
+      {pass:null, text:'RSI mid-range — no reversion signal', val:'46.31'},
+      {pass:false, text:'ADX below 25 — ranging, not trending', val:'18.2'},
+      {pass:true, text:'Volume high — market is active', val:'HIGH'},
+      {pass:false, text:'No clear oversold/overbought extreme', val:'neutral'},
+      {pass:null, text:'Waiting for RSI < 30 or > 70 trigger', val:'pending'},
+      {pass:null, text:'Currently holding SHORT — monitoring', val:'active'},
+    ],
+    reasoning:`HYPE is in a ranging market with RSI at mid-range 46.31, but no fresh EMA crossover has fired. ADX at 18.2 confirms ranging behaviour. The active SHORT position opened at $43.077 is currently profitable (+$0.44). No new signal to act on. Monitoring for the next crossover.`,
+    aiQuote:`"Nothing to do here except watch the existing SHORT. I need a fresh EMA crossover before I fire a new signal. Patience is the trade right now."`,
+    time:'23:51:02'
+  },
+  {
+    sym:'BTC', verdict:'hold', price:'$80,869', strategy:'EMA Crossover', regime:'RANGING',
+    indicators:[
+      {label:'RSI',value:'44.49',status:'neutral',bar:44,note:'Below midline'},
+      {label:'ADX',value:'16.4',status:'bad',bar:32,note:'Weak trend'},
+      {label:'Volume',value:'NORMAL',status:'neutral',bar:55,note:'Average activity'},
+      {label:'MACD',value:'+0.08',status:'neutral',bar:52,note:'Barely positive'},
+      {label:'MFI',value:'41.2',status:'neutral',bar:41,note:'Slight outflow'},
+      {label:'EMA',value:'UP',status:'good',bar:65,note:'Above EMA'},
+    ],
+    confidence:0,
+    factors:[
+      {pass:null, text:'RSI mid-range — no extreme trigger', val:'44.49'},
+      {pass:false, text:'Market in RANGING regime, not trending', val:'RANGING'},
+      {pass:null, text:'Volume normal — no unusual activity', val:'NORMAL'},
+      {pass:null, text:'MACD barely positive, inconclusive', val:'+0.08'},
+      {pass:null, text:'No EMA crossover signal generated', val:'none'},
+      {pass:null, text:'Waiting for clearer regime change', val:'pending'},
+    ],
+    reasoning:`BTC is consolidating in a ranging market with RSI at 44.49, but no fresh EMA crossover signal has formed. Volume is normal with no unusual spikes. MACD is marginally positive but inconclusive. ADX at 16.4 confirms the ranging environment. No actionable signal. BTC likely needs a catalyst and a clean crossover to break out of this range.`,
+    aiQuote:`"BTC is just sitting there. I’m waiting for a clean EMA crossover before I consider a new trade. Market's ranging — conserving capital until a real setup appears."`,
+    time:'23:51:01'
+  },
+];
+
+let active = 0;
+
+function renderTabs() {
+  const t = document.getElementById('symTabs');
+  t.innerHTML = '';
+  symbols.forEach((s, i) => {
+    const btn = document.createElement('button');
+    btn.className = `sym-tab ${s.verdict}${i===active?' active':''}`;
+    btn.textContent = s.sym;
+    btn.onclick = () => { active = i; renderTabs(); renderCard(); };
+    t.appendChild(btn);
+  });
+}
+
+function barColor(status) {
+  if(status==='good') return '#1D9E75';
+  if(status==='bad') return '#E24B4A';
+  return '#BA7517';
+}
+
+function renderCard() {
+  const s = symbols[active];
+  const pillClass = s.verdict==='approve'?'pill-approve':s.verdict==='reject'?'pill-reject':s.verdict==='wait'?'pill-wait':'pill-hold';
+  const verdictText = s.verdict.toUpperCase();
+  const confColor = s.confidence>=60?'#1D9E75':s.confidence>=35?'#BA7517':'#E24B4A';
+
+  const indsHtml = s.indicators.map(ind => `
+    <div class="ind-cell">
+      <div class="ind-label">${ind.label}</div>
+      <div class="ind-value">${ind.value}</div>
+      <div class="think-bar"><div class="think-fill" style="width:${ind.bar}%;background:${barColor(ind.status)}"></div></div>
+      <div class="ind-verdict ${ind.status==='good'?'iv-good':ind.status==='bad'?'iv-bad':'iv-neutral'}">${ind.note}</div>
+    </div>
+  `).join('');
+
+  const factorsHtml = s.factors.map(f => `
+    <div class="factor-row">
+      <div class="factor-icon ${f.pass===true?'fi-pass':f.pass===false?'fi-fail':'fi-warn'}">
+        ${f.pass===true?'✓':f.pass===false?'✗':'~'}
+      </div>
+      <div class="factor-text">${f.text}</div>
+      <div class="factor-val">${f.val}</div>
+    </div>
+  `).join('');
+
+  document.getElementById('thinkCard').innerHTML = `
+    <div class="think-card">
+      <div class="think-top">
+        <div>
+          <div class="think-sym">${s.sym}/USDT</div>
+          <div class="think-meta">${s.strategy} &middot; ${s.regime} &middot; ${s.price}</div>
+        </div>
+        <div class="verdict-pill ${pillClass}">${verdictText}</div>
+      </div>
+      <div class="think-body">
+        <div class="indicators-grid">${indsHtml}</div>
+        <div style="border-top:0.5px solid var(--color-border-tertiary);padding-top:12px">
+          <div style="font-size:10px;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">
+            <i class="ti ti-list-check" style="font-size:12px;vertical-align:-1px;margin-right:4px" aria-hidden="true"></i>Checklist
+          </div>
+          <div class="factors-list">${factorsHtml}</div>
+        </div>
+        <div class="confidence-row">
+          <div class="conf-label"><i class="ti ti-chart-bar" style="font-size:12px;vertical-align:-1px;margin-right:4px" aria-hidden="true"></i>AI confidence</div>
+          <div class="conf-bar"><div class="conf-fill" style="width:${s.confidence}%;background:${confColor}"></div></div>
+          <div class="conf-pct" style="color:${confColor}">${s.confidence}%</div>
+        </div>
+        <div class="reasoning-box">
+          <div class="reasoning-label">
+            <i class="ti ti-brain" style="font-size:12px" aria-hidden="true"></i>
+            AI reasoning
+          </div>
+          <div class="reasoning-text">${s.reasoning}</div>
+        </div>
+        <div class="ai-quote">${s.aiQuote}</div>
+        <div class="timestamp">
+          <i class="ti ti-clock" style="font-size:11px;vertical-align:-1px;margin-right:4px" aria-hidden="true"></i>
+          Last updated ${s.time} &middot; Nemotron-3-Super-120B
+          <button onclick="sendPrompt('Explain in more detail why ${s.sym} was ${s.verdict}ed and what would change the decision')" style="margin-left:10px;font-size:10px;padding:2px 8px;font-family:inherit">
+            Ask AI more ↗
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+renderTabs();
+renderCard();
+</script>
